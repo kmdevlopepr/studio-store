@@ -1,0 +1,49 @@
+{
+  "store": {
+    "name": "KM STUDIO Store",
+    "versionCode": 1,
+    "versionName": "1.0.0",
+    "apkUrl": "https://github.com/YOUR_USERNAME/km-store/releases/download/v1.0.0/km-store.apk"
+  },
+  "apps": [
+    {
+      "packageName": "com.kmstudio.delivery",
+      "name": "Delivery Manager",
+      "category": "Business",
+      "versionCode": 2,
+      "versionName": "1.1.0",
+      "size": "3.8 MB",
+      "updatedAt": "2026-12-13",
+      "icon": "https://via.placeholder.com/128/dc2625/ffffff?text=DM",
+      "apkUrl": "https://github.com/YOUR_USERNAME/delivery-manager/releases/download/v1.1.0/delivery-v1.1.0.apk",
+      "summary": "Daily cash reconciliation, credit tracking, and Bluetooth receipt printing.",
+      "changelog": "• Added faster Dinar denomination counter\n• Fixed 58mm thermal printer line spacing\n• Improved offline storage backup"
+    },
+    {
+      "packageName": "com.kmstudio.dominopulse",
+      "name": "DominoPulse",
+      "category": "Games",
+      "versionCode": 1,
+      "versionName": "1.0.0",
+      "size": "4.5 MB",
+      "updatedAt": "2026-12-10",
+      "icon": "https://via.placeholder.com/128/dc2625/ffffff?text=DP",
+      "apkUrl": "https://github.com/YOUR_USERNAME/domino-app/releases/download/v1.0.0/dominopulse-v1.0.0.apk",
+      "summary": "Fast domino scorekeeper with match history and custom sound effects.",
+      "changelog": "• Initial release with 100/150/200 target modes\n• Added match history log"
+    },
+    {
+      "packageName": "com.kmstudio.webli",
+      "name": "Webli Source Inspector",
+      "category": "Tools",
+      "versionCode": 1,
+      "versionName": "1.0.0",
+      "size": "2.9 MB",
+      "updatedAt": "2026-12-08",
+      "icon": "https://via.placeholder.com/128/dc2625/ffffff?text=WS",
+      "apkUrl": "https://github.com/YOUR_USERNAME/webli/releases/download/v1.0.0/webli-v1.0.0.apk",
+      "summary": "Inspect, edit, preview, and export website HTML, CSS, and JS on mobile.",
+      "changelog": "• Added live mobile preview tab\n• Added ZIP export"
+    }
+  ]
+}
