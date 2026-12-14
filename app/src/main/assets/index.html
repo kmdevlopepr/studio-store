@@ -1,153 +1,522 @@
-package com.kmstudio.store;
-
-import android.annotation.SuppressLint;
-import android.app.Activity;
-import android.content.Intent;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
-import android.net.Uri;
-import android.os.Build;
-import android.os.Bundle;
-import android.provider.Settings;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
-import android.widget.Toast;
-
-import androidx.core.content.FileProvider;
-
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-
-public class MainActivity extends Activity {
-
-    private WebView webView;
-
-    @SuppressLint("SetJavaScriptEnabled")
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-
-        webView = new WebView(this);
-        WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
-
-        webView.setWebViewClient(new WebViewClient());
-        webView.addJavascriptInterface(new StoreBridge(), "AndroidStore");
-        setContentView(webView);
-
-        webView.loadUrl("file:///android_asset/index.html");
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KM STUDIO Store</title>
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: #141414;
+      --surface-2: #1e1e1e;
+      --border: #2a2a2a;
+      --primary: #dc2625;
+      --primary-glow: rgba(220, 38, 37, 0.25);
+      --text: #f5f5f5;
+      --muted: #9ca3af;
+      --success: #16a34a;
+      --update: #f59e0b;
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (webView != null) {
-            webView.evaluateJavascript("if(typeof renderApps === 'function') renderApps();", null);
-        }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
 
-    public class StoreBridge {
-
-        @JavascriptInterface
-        public long getInstalledVersionCode(String packageName) {
-            try {
-                PackageInfo info = getPackageManager().getPackageInfo(packageName, 0);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    return info.getLongVersionCode();
-                } else {
-                    return info.versionCode;
-                }
-            } catch (PackageManager.NameNotFoundException e) {
-                return -1;
-            }
-        }
-
-        @JavascriptInterface
-        public void launchApp(String packageName) {
-            Intent launchIntent = getPackageManager().getLaunchIntentForPackage(packageName);
-            if (launchIntent != null) {
-                startActivity(launchIntent);
-            } else {
-                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Cannot open app", Toast.LENGTH_SHORT).show());
-            }
-        }
-
-        @JavascriptInterface
-        public void downloadAndInstall(String packageName, String apkUrl) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
-                runOnUiThread(() -> {
-                    Toast.makeText(MainActivity.this, "Enable 'Allow from this source' first", Toast.LENGTH_LONG).show();
-                    Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:" + getPackageName()));
-                    startActivity(intent);
-                });
-                return;
-            }
-
-            new Thread(() -> {
-                try {
-                    File apkDir = new File(getCacheDir(), "apks");
-                    if (!apkDir.exists()) apkDir.mkdirs();
-                    File apkFile = new File(apkDir, packageName + ".apk");
-
-                    URL url = new URL(apkUrl);
-                    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                    conn.setInstanceFollowRedirects(true);
-                    conn.connect();
-
-                    int totalBytes = conn.getContentLength();
-                    InputStream in = conn.getInputStream();
-                    FileOutputStream out = new FileOutputStream(apkFile);
-
-                    byte[] buffer = new byte[8192];
-                    int bytesRead;
-                    long downloaded = 0;
-                    int lastPercent = 0;
-
-                    while ((bytesRead = in.read(buffer)) != -1) {
-                        out.write(buffer, 0, bytesRead);
-                        downloaded += bytesRead;
-                        if (totalBytes > 0) {
-                            int percent = (int) ((downloaded * 100) / totalBytes);
-                            if (percent != lastPercent) {
-                                lastPercent = percent;
-                                final int p = percent;
-                                runOnUiThread(() -> webView.evaluateJavascript(
-                                        "window.onDownloadProgress('" + packageName + "', " + p + ");", null));
-                            }
-                        }
-                    }
-
-                    out.flush();
-                    out.close();
-                    in.close();
-
-                    runOnUiThread(() -> {
-                        webView.evaluateJavascript("window.onDownloadProgress('" + packageName + "', 100);", null);
-                        installApkFile(apkFile);
-                    });
-
-                } catch (Exception e) {
-                    runOnUiThread(() -> Toast.makeText(MainActivity.this,
-                            "Download failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
-                }
-            }).start();
-        }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 32px;
     }
 
-    private void installApkFile(File apkFile) {
-        Uri apkUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apkFile);
-        Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(apkUri, "application/vnd.android.package-archive");
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(intent);
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(10, 10, 10, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
     }
-}
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: 0.4px;
+    }
+
+    .brand-badge {
+      background: var(--primary);
+      color: #fff;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .refresh-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .refresh-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Search & Filter */
+    .search-box {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+
+    .search-box:focus {
+      border-color: var(--primary);
+    }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 12px 16px 4px;
+      scrollbar-width: none;
+    }
+
+    .chips::-webkit-scrollbar { display: none; }
+
+    .chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* Update Banner for Store itself */
+    #storeUpdateBanner {
+      display: none;
+      margin: 12px 16px 0;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--primary);
+      box-shadow: 0 0 18px var(--primary-glow);
+      border-radius: 12px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* App Cards */
+    .app-list {
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .app-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      object-fit: cover;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .app-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .app-title {
+      font-size: 1rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .app-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .app-desc {
+      font-size: 0.85rem;
+      color: #d1d5db;
+      line-height: 1.4;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 9px;
+      padding: 9px 16px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .btn:active { opacity: 0.8; }
+
+    .btn-install {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-update {
+      background: var(--update);
+      color: #000;
+    }
+
+    .btn-open {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: #fff;
+    }
+
+    .btn-notes {
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding: 6px 8px;
+    }
+
+    /* Progress Bar */
+    .progress-wrap {
+      display: none;
+      width: 100%;
+      background: var(--surface-2);
+      height: 6px;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.2s;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      z-index: 50;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-radius: 18px 18px 0 0;
+      padding: 20px;
+    }
+
+    .modal h3 { margin-bottom: 8px; }
+    .modal pre {
+      white-space: pre-wrap;
+      font-family: inherit;
+      font-size: 0.88rem;
+      color: #d1d5db;
+      line-height: 1.5;
+      background: var(--bg);
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin: 12px 0 16px;
+    }
+
+    .status-text {
+      text-align: center;
+      color: var(--muted);
+      padding: 36px 16px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="top-bar">
+      <div class="brand">
+        <span>KM STUDIO</span>
+        <span class="brand-badge">STORE</span>
+      </div>
+      <button class="refresh-btn" onclick="loadCatalog(true)">↻ Sync</button>
+    </div>
+    <input id="searchInput" class="search-box" type="search" placeholder="Search apps..." oninput="renderApps()" />
+  </header>
+
+  <div id="storeUpdateBanner">
+    <div>
+      <strong style="font-size:0.9rem;">Store Update Available</strong>
+      <div id="storeUpdateVer" style="font-size:0.78rem;color:var(--muted);"></div>
+    </div>
+    <button id="storeUpdateBtn" class="btn btn-install">Update</button>
+  </div>
+
+  <div class="chips" id="categoryChips"></div>
+  <main class="app-list" id="appList">
+    <div class="status-text">Loading apps...</div>
+  </main>
+
+  <!-- Changelog Modal -->
+  <div class="modal-backdrop" id="modalBackdrop" onclick="closeModal(event)">
+    <div class="modal">
+      <h3 id="modalTitle">What's New</h3>
+      <div id="modalSub" style="font-size:0.8rem;color:var(--muted);"></div>
+      <pre id="modalBody"></pre>
+      <button class="btn btn-install" style="width:100%;" onclick="document.getElementById('modalBackdrop').style.display='none'">Close</button>
+    </div>
+  </div>
+
+  <script>
+    // 1. REPLACE THIS WITH YOUR RAW GITHUB catalog.json URL
+    const CATALOG_URL = "https://raw.githubusercontent.com/YOUR_USERNAME/km-store/main/catalog.json";
+    const STORE_VERSION_CODE = 1; // Match this with build.gradle versionCode of the Store app
+
+    let catalogData = null;
+    let selectedCategory = "All";
+    const isNative = typeof window.AndroidStore !== "undefined";
+
+    async function loadCatalog(force = false) {
+      const listEl = document.getElementById("appList");
+      if (force) listEl.innerHTML = `<div class="status-text">Syncing latest catalog...</div>`;
+
+      try {
+        // Cache-busting timestamp so GitHub always returns the newest JSON
+        const res = await fetch(`${CATALOG_URL}?t=${Date.now()}`);
+        if (!res.ok) throw new Error("Network error");
+        catalogData = await res.json();
+        localStorage.setItem("km_store_cache", JSON.stringify(catalogData));
+      } catch (err) {
+        const cached = localStorage.getItem("km_store_cache");
+        if (cached) {
+          catalogData = JSON.parse(cached);
+        } else {
+          listEl.innerHTML = `<div class="status-text">Offline and no cached catalog found.<br>Connect to internet and tap Sync.</div>`;
+          return;
+        }
+      }
+
+      checkStoreSelfUpdate();
+      buildCategories();
+      renderApps();
+    }
+
+    function checkStoreSelfUpdate() {
+      if (!catalogData?.store) return;
+      if (catalogData.store.versionCode > STORE_VERSION_CODE) {
+        const banner = document.getElementById("storeUpdateBanner");
+        document.getElementById("storeUpdateVer").textContent = `Version ${catalogData.store.versionName} is ready`;
+        document.getElementById("storeUpdateBtn").onclick = () => {
+          triggerDownload("com.kmstudio.store", catalogData.store.apkUrl);
+        };
+        banner.style.display = "flex";
+      }
+    }
+
+    function buildCategories() {
+      const cats = ["All", ...new Set(catalogData.apps.map(a => a.category || "Other"))];
+      const container = document.getElementById("categoryChips");
+      container.innerHTML = cats.map(c => `
+        <button class="chip ${c === selectedCategory ? 'active' : ''}" onclick="selectCategory('${c}')">${c}</button>
+      `).join("");
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      buildCategories();
+      renderApps();
+    }
+
+    function getInstalledVersion(packageName) {
+      if (isNative) {
+        // Returns installed versionCode (e.g. 1, 2) or -1 if not installed
+        return Number(window.AndroidStore.getInstalledVersionCode(packageName));
+      }
+      // Browser fallback tracking
+      const local = JSON.parse(localStorage.getItem("km_installed_sim") || "{}");
+      return local[packageName] || -1;
+    }
+
+    function renderApps() {
+      if (!catalogData) return;
+      const query = document.getElementById("searchInput").value.toLowerCase().trim();
+      const listEl = document.getElementById("appList");
+
+      const filtered = catalogData.apps.filter(app => {
+        const matchCat = selectedCategory === "All" || app.category === selectedCategory;
+        const matchText = app.name.toLowerCase().includes(query) || app.summary.toLowerCase().includes(query);
+        return matchCat && matchText;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="status-text">No apps found.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(app => {
+        const installedVer = getInstalledVersion(app.packageName);
+        let actionHtml = "";
+
+        if (installedVer === -1) {
+          actionHtml = `<button class="btn btn-install" onclick="triggerDownload('${app.packageName}', '${app.apkUrl}', ${app.versionCode})">Install</button>`;
+        } else if (app.versionCode > installedVer) {
+          actionHtml = `
+            <div style="display:flex;gap:6px;">
+              ${isNative ? `<button class="btn btn-open" onclick="openApp('${app.packageName}')">Open</button>` : ""}
+              <button class="btn btn-update" onclick="triggerDownload('${app.packageName}', '${app.apkUrl}', ${app.versionCode})">Update</button>
+            </div>`;
+        } else {
+          actionHtml = isNative
+            ? `<button class="btn btn-open" onclick="openApp('${app.packageName}')">Open</button>`
+            : `<button class="btn btn-open" onclick="triggerDownload('${app.packageName}', '${app.apkUrl}', ${app.versionCode})">Re-download</button>`;
+        }
+
+        const safeId = app.packageName.replace(/\./g, "_");
+
+        return `
+          <div class="card">
+            <div class="card-top">
+              <img class="app-icon" src="${app.icon}" alt="${app.name}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2256%22 height=%2256%22><rect width=%2256%22 height=%2256%22 fill=%22%23dc2625%22/><text x=%2250%%22 y=%2255%%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2220%22>KM</text></svg>'" />
+              <div class="app-meta">
+                <div class="app-title">${app.name}</div>
+                <div class="app-sub">v${app.versionName} • ${app.size} • ${app.category}</div>
+              </div>
+            </div>
+            <div class="app-desc">${app.summary}</div>
+            <div class="progress-wrap" id="prog_${safeId}">
+              <div class="progress-bar" id="bar_${safeId}"></div>
+            </div>
+            <div class="card-actions">
+              <button class="btn btn-notes" onclick='openNotes(${JSON.stringify(app)})'>What's new ▾</button>
+              ${actionHtml}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function triggerDownload(packageName, apkUrl, versionCode) {
+      if (isNative) {
+        const safeId = packageName.replace(/\./g, "_");
+        const wrap = document.getElementById(`prog_${safeId}`);
+        if (wrap) wrap.style.display = "block";
+        window.AndroidStore.downloadAndInstall(packageName, apkUrl);
+      } else {
+        // Fallback when opened in Chrome/browser
+        const local = JSON.parse(localStorage.getItem("km_installed_sim") || "{}");
+        local[packageName] = versionCode;
+        localStorage.setItem("km_installed_sim", JSON.stringify(local));
+        window.location.href = apkUrl;
+        setTimeout(renderApps, 1000);
+      }
+    }
+
+    function openApp(packageName) {
+      if (isNative) window.AndroidStore.launchApp(packageName);
+    }
+
+    // Called from Android Java code during download
+    window.onDownloadProgress = function(packageName, percent) {
+      const safeId = packageName.replace(/\./g, "_");
+      const wrap = document.getElementById(`prog_${safeId}`);
+      const bar = document.getElementById(`bar_${safeId}`);
+      if (wrap && bar) {
+        wrap.style.display = "block";
+        bar.style.width = percent + "%";
+        if (percent >= 100) {
+          setTimeout(() => { wrap.style.display = "none"; bar.style.width = "0%"; }, 1500);
+        }
+      }
+    };
+
+    function openNotes(app) {
+      document.getElementById("modalTitle").textContent = `${app.name} — v${app.versionName}`;
+      document.getElementById("modalSub").textContent = `Updated: ${app.updatedAt} • ${app.packageName}`;
+      document.getElementById("modalBody").textContent = app.changelog || "Bug fixes and improvements.";
+      document.getElementById("modalBackdrop").style.display = "flex";
+    }
+
+    function closeModal(e) {
+      if (e.target.id === "modalBackdrop") e.target.style.display = "none";
+    }
+
+    // Re-check installed apps when returning from Android's package installer
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) renderApps();
+    });
+
+    loadCatalog();
+  </script>
+</body>
+</html>
